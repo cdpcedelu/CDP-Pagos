@@ -2945,8 +2945,8 @@ function actualizarTablaEquipoAdmin() {
                  habBadge = `<span style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:12px;background:${colorBg};color:${colorTx};margin-left:6px;white-space:nowrap">${icon} NO HAB</span>`
                           + `<span style="display:block;font-size:0.68rem;color:${colorTx};margin-top:2px;font-style:italic">${motivo}</span>`;
                }
-               // Estado de cuenta (solo si debe algo)
-               habBadge += htmlCuentaJugador(hab, false);
+               // Estado de cuenta (todos los jugadores)
+               habBadge += htmlCuentaJugador(hab, true);
              }
                // Badge de nota admin
                const notaObj = (notasMapEquipo||{})[String(j.id)];
