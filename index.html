@@ -2945,17 +2945,8 @@ function actualizarTablaEquipoAdmin() {
                  habBadge = `<span style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:12px;background:${colorBg};color:${colorTx};margin-left:6px;white-space:nowrap">${icon} NO HAB</span>`
                           + `<span style="display:block;font-size:0.68rem;color:${colorTx};margin-top:2px;font-style:italic">${motivo}</span>`;
                }
-               // Estado de cuenta: meses que se le exigen y si estan pagos (solo si debe algo)
-               const exig = hab.mesesExigidos || [];
-               const pagosH = hab.pagos || {};
-               if (exig.length && exig.some(m => pagosH[m] !== 'Aprobado')) {
-                 const items = exig.map(m => {
-                   const st = pagosH[m] || 'Sin cargar';
-                   const ic = st === 'Aprobado' ? ['✓','#15803d','#dcfce7'] : st === 'Pendiente' ? ['⏳','#a16207','#fef9c3'] : st === 'Rechazado' ? ['✗','#b91c1c','#fee2e2'] : ['○','#94a3b8','#f1f5f9'];
-                   return `<span title="${m}: ${st}" style="font-size:0.64rem;font-family:'JetBrains Mono',monospace;padding:1px 5px;border-radius:6px;background:${ic[2]};color:${ic[1]};white-space:nowrap">${m.slice(0,3).toUpperCase()} ${ic[0]}</span>`;
-                 }).join('');
-                 habBadge += `<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;align-items:center"><span style="font-size:0.62rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.03em;margin-right:2px">Cuenta:</span>${items}</div>`;
-               }
+               // Estado de cuenta (solo si debe algo)
+               habBadge += htmlCuentaJugador(hab, false);
              }
                // Badge de nota admin
                const notaObj = (notasMapEquipo||{})[String(j.id)];
@@ -4358,6 +4349,8 @@ async function renderGestionJugadores(equipoFiltro = '') {
     if (!dataEq.ok || !dataJug.ok) throw new Error(dataJug.msg || dataEq.msg);
     const equipos   = dataEq.equipos;
     const jugadores = dataJug.jugadores;
+    window._habCacheGestion = {};
+    if (equipoFiltro) setTimeout(cargarCuentasVisibles, 0);
 
     // Agrupar por equipo
     const grupos = {};
@@ -4406,7 +4399,7 @@ async function renderGestionJugadores(equipoFiltro = '') {
                           return `
                           <tr>
                             <td style="font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--gris3)">${j.id}</td>
-                            <td class="jugador-nombre">${j.nombre}</td>
+                            <td><div class="jugador-nombre">${j.nombre}</div><div class="cuenta-jug" data-jid="${j.id}" data-eq="${j.equipoId}"></div></td>
                             <td style="font-size:0.78rem;color:var(--gris3)">${j.dni||'—'}</td>
                             <td style="font-size:0.78rem;color:var(--gris3)">${j.fechaNac||'—'}</td>
                             <td><span style="font-size:0.75rem;padding:2px 6px;border-radius:8px;background:var(--gris1);color:var(--gris3)">${formatTipoSocio(j.tipoSocio)}</span></td>
@@ -4622,6 +4615,53 @@ async function renderGestionJugadores(equipoFiltro = '') {
   }
 }
 
+// Estado de cuenta de un jugador: meses que se le exigen y si estan pagos.
+// siempre=false -> solo se muestra si debe algo.
+function htmlCuentaJugador(hab, siempre) {
+  if (!hab || !hab.mesesExigidos) return ''; // backend viejo: no manda la cuenta
+  const exig = hab.mesesExigidos || [];
+  const pagosH = hab.pagos || {};
+  if (!exig.length) return siempre ? '<div style="font-size:0.66rem;color:#64748b;margin-top:4px">Cuenta: sin meses exigidos todavía</div>' : '';
+  if (!siempre && !exig.some(m => pagosH[m] !== 'Aprobado')) return '';
+  const items = exig.map(m => {
+    const st = pagosH[m] || 'Sin cargar';
+    const ic = st === 'Aprobado' ? ['✓','#15803d','#dcfce7'] : st === 'Pendiente' ? ['⏳','#a16207','#fef9c3'] : st === 'Rechazado' ? ['✗','#b91c1c','#fee2e2'] : ['○','#94a3b8','#f1f5f9'];
+    return `<span title="${m}: ${st}" style="font-size:0.64rem;font-family:'JetBrains Mono',monospace;padding:1px 5px;border-radius:6px;background:${ic[2]};color:${ic[1]};white-space:nowrap">${m.slice(0,3).toUpperCase()} ${ic[0]}</span>`;
+  }).join('');
+  return `<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;align-items:center"><span style="font-size:0.62rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.03em;margin-right:2px">Cuenta:</span>${items}</div>`;
+}
+
+// Gestion de Jugadores: trae la habilitacion/cuenta de los jugadores visibles
+// (equipo elegido, o la busqueda individual cuando quedan pocos equipos a la vista).
+window._habCacheGestion = window._habCacheGestion || {};
+async function cargarCuentasVisibles() {
+  const divs = Array.from(document.querySelectorAll('#main-content .cuenta-jug'))
+    .filter(d => !d.dataset.ok && d.closest('tr') && d.closest('tr').style.display !== 'none');
+  const equipos = [...new Set(divs.map(d => d.dataset.eq))];
+  if (!equipos.length || equipos.length > 4) return;
+  divs.forEach(d => { d.innerHTML = '<span style="font-size:0.66rem;color:#94a3b8"><span class="spinner" style="width:10px;height:10px;border-width:2px;display:inline-block;vertical-align:middle"></span> Cargando estado de cuenta...</span>'; });
+  await Promise.all(equipos.map(async eq => {
+    if (!window._habCacheGestion[eq]) {
+      try {
+        const r = await api('getHabilitaciones', { equipoId: eq });
+        const m = {};
+        if (r.ok && r.jugadores) r.jugadores.forEach(h => { m[String(h.id)] = h; });
+        window._habCacheGestion[eq] = m;
+      } catch (e) { window._habCacheGestion[eq] = {}; }
+    }
+  }));
+  divs.forEach(d => {
+    const h = (window._habCacheGestion[d.dataset.eq] || {})[d.dataset.jid];
+    d.dataset.ok = '1';
+    if (!h) { d.innerHTML = ''; return; }
+    const hab = h.estado === 'Habilitado';
+    const est = hab
+      ? '<span style="font-size:0.66rem;font-weight:700;padding:1px 7px;border-radius:10px;background:#dcfce7;color:#15803d">✅ Habilitado</span>'
+      : `<span style="font-size:0.66rem;font-weight:700;padding:1px 7px;border-radius:10px;background:#fef2f2;color:#b91c1c">🔴 NO HAB</span> <span style="font-size:0.66rem;color:#b91c1c;font-style:italic">${h.detalle || h.estado}</span>`;
+    d.innerHTML = `<div style="margin-top:3px">${est}</div>` + htmlCuentaJugador(h, true);
+  });
+}
+
 function filtrarJugadoresGestion(texto) {
   const q = texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // Mostrar/ocultar filas de todas las tablas de jugadores
@@ -4641,6 +4681,8 @@ function filtrarJugadoresGestion(texto) {
     const algunaVisible = Array.from(filas).some(tr => tr.style.display !== 'none');
     seccion.style.display = algunaVisible ? '' : 'none';
   });
+  clearTimeout(window._tCuentas);
+  if (q.length >= 3) window._tCuentas = setTimeout(cargarCuentasVisibles, 400);
 }
 
 function onAltaTipoChange() {
