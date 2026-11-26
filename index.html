@@ -2945,6 +2945,17 @@ function actualizarTablaEquipoAdmin() {
                  habBadge = `<span style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:12px;background:${colorBg};color:${colorTx};margin-left:6px;white-space:nowrap">${icon} NO HAB</span>`
                           + `<span style="display:block;font-size:0.68rem;color:${colorTx};margin-top:2px;font-style:italic">${motivo}</span>`;
                }
+               // Estado de cuenta: meses que se le exigen y si estan pagos (solo si debe algo)
+               const exig = hab.mesesExigidos || [];
+               const pagosH = hab.pagos || {};
+               if (exig.length && exig.some(m => pagosH[m] !== 'Aprobado')) {
+                 const items = exig.map(m => {
+                   const st = pagosH[m] || 'Sin cargar';
+                   const ic = st === 'Aprobado' ? ['✓','#15803d','#dcfce7'] : st === 'Pendiente' ? ['⏳','#a16207','#fef9c3'] : st === 'Rechazado' ? ['✗','#b91c1c','#fee2e2'] : ['○','#94a3b8','#f1f5f9'];
+                   return `<span title="${m}: ${st}" style="font-size:0.64rem;font-family:'JetBrains Mono',monospace;padding:1px 5px;border-radius:6px;background:${ic[2]};color:${ic[1]};white-space:nowrap">${m.slice(0,3).toUpperCase()} ${ic[0]}</span>`;
+                 }).join('');
+                 habBadge += `<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;align-items:center"><span style="font-size:0.62rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.03em;margin-right:2px">Cuenta:</span>${items}</div>`;
+               }
              }
                // Badge de nota admin
                const notaObj = (notasMapEquipo||{})[String(j.id)];
