@@ -2491,7 +2491,7 @@ async function renderAdmin() {
                   <td class="jugador-nombre">${s.nombre}</td>
                   <td style="font-size:0.82rem">${s.equipo}</td>
                   <td style="font-size:0.82rem">${s.partidos || '—'}</td>
-                  <td style="font-size:0.82rem;font-weight:600;color:${s.fechaHab ? '#0369a1' : '#9f1239'}">${s.fechaHab || 'Sin Sancion'}</td>
+                  <td style="font-size:0.82rem;font-weight:600;color:${s.fechaHab && !/^Falta/.test(s.fechaHab) ? '#0369a1' : '#9f1239'}" title="${s.calculada ? 'Calculado con el fixture (la planilla no tiene la fecha cargada)' : ''}">${s.fechaHab || 'Falta fecha'}${s.calculada ? ' <span style="font-size:0.7rem;font-weight:500;color:#64748b">(calc.)</span>' : ''}</td>
                 </tr>`).join('')}
             </tbody>
           </table>
