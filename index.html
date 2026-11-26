@@ -4622,7 +4622,10 @@ function htmlCuentaJugador(hab, siempre) {
   const exig = hab.mesesExigidos || [];
   const pagosH = hab.pagos || {};
   if (!exig.length) return siempre ? '<div style="font-size:0.66rem;color:#64748b;margin-top:4px">Cuenta: sin meses exigidos todavía</div>' : '';
-  if (!siempre && !exig.some(m => pagosH[m] !== 'Aprobado')) return '';
+  if (!exig.some(m => pagosH[m] !== 'Aprobado')) {
+    // Al dia: solo un cartelito verde
+    return siempre ? '<div style="margin-top:4px"><span style="font-size:0.64rem;font-weight:700;padding:1px 7px;border-radius:6px;background:#dcfce7;color:#15803d;white-space:nowrap">✓ AL DÍA</span></div>' : '';
+  }
   const items = exig.map(m => {
     const st = pagosH[m] || 'Sin cargar';
     const ic = st === 'Aprobado' ? ['✓','#15803d','#dcfce7'] : st === 'Pendiente' ? ['⏳','#a16207','#fef9c3'] : st === 'Rechazado' ? ['✗','#b91c1c','#fee2e2'] : ['○','#94a3b8','#f1f5f9'];
